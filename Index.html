@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Simulador de vida</title>
+    <style>
+        * {
+          box-sizing: border-box;
+          margin: 0;
+          padding: 0;
+        }
+
+        body { 
+          font-family: Arial, sans-serif; 
+          background: #1e1e1e; 
+          color: #fff; 
+          display: flex; 
+          align-items: flex-start; 
+          gap: 20px; 
+          padding: 20px; 
+        }
+
+        /* Canvas de la simulación principal */
+        #simCanvas { 
+          background: #111; 
+          border: 2px solid #444; 
+          border-radius: 8px;
+        }
+
+        /* Panel lateral para la telemetría y gráficos */
+        #panel-lateral {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+          width: 374px; /* Mantiene un ancho uniforme con la tarjeta */
+        }
+
+        .tarjeta-grafico {
+          background: rgba(15, 15, 20, 0.85);
+          border: 1px solid rgba(255, 255, 255, 0.15);
+          border-radius: 10px;
+          padding: 12px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .tarjeta-grafico h3 {
+          font-size: 13px;
+          text-transform: uppercase;
+          letter-spacing: 0.8px;
+          color: #aaa;
+          margin-bottom: 12px;
+        }
+
+        /* HUD Integrado en el panel lateral */
+        #hud-tabla {
+          background: rgba(0, 0, 0, 0.25);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 8px;
+          padding: 8px 4px;
+          margin-bottom: 12px;
+        }
+      
+        #hud-tabla table {
+          width: 100%;
+          border-collapse: collapse;
+          text-align: center;
+        }
+      
+        #hud-tabla th {
+          padding: 2px 8px;
+          font-size: 11px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+      
+        #hud-tabla td {
+          padding: 2px 8px;
+          font-size: 18px;
+          font-weight: bold;
+        }
+
+        /* Canvas del gráfico */
+        #chartCanvas { 
+          background: #0d0d11; 
+          border: 1px solid #333; 
+          border-radius: 6px;
+          display: block;
+        }
+    </style> 
+</head>
+<body>
+
+    <canvas id="simCanvas" width="1300" height="950"></canvas>
+
+    <div id="panel-lateral">
+      <div class="tarjeta-grafico">
+        <h3>Monitoreo de Población</h3>
+        
+        <div id="hud-tabla">
+          <table>
+            <thead>
+              <tr>
+                <th style="color: #2fc7c3;">HerBívoros</th>
+                <th style="color: #e74c3c;">Carnívoros</th>
+                <th style="color: #f39c12;">Omnívoros</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td id="numHerb">0</td>
+                <td id="numCarn">0</td>
+                <td id="numOmni">0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tarjeta-grafico" id="tarjeta-inspector">
+          <h3>Inspector de Agente</h3>
+          
+          <div id="inspector-datos" style="font-size: 13px; line-height: 1.6; color: #ccc;">
+            Haz clic sobre una criatura en el simulador para inspeccionar sus especificaciones.
+          </div>
+        
+          <canvas id="brainCanvas" width="320" height="220" style="background: #09090d; border: 1px solid #222; border-radius: 6px; margin-top: 10px; display: none;"></canvas>
+        </div>
+        <canvas id="chartCanvas" width="350" height="180"></canvas>
+      </div>
+    </div>
+
+    <script src="Script.js"></script>
+</body>
+</html>
