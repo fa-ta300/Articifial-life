@@ -107,20 +107,29 @@ function intersectaRayoCirculo(ox, oy, dirX, dirY, cx, cy, radio) {
 }
 
 class agente{
-  constructor(x,y,tipo=null,brain=null,code=null,is=false,gen=null,hidde=null){
+  constructor(x,y,tipo=null,brain=null,code=null,is=false,gen=null,hidde=null,radio=null,color=null){
     this.x = x
     this.y = y
-    
-    this.numInput = 20;
-    this.numHidde = hidde?hidde: 5;
-    this.numOutput = 2;
+    if (color !== null) {
+      let mutacionColor = (Math.random() * 0.2) - 0.1; 
+      this.colorGen = Math.max(-1, Math.min(1, color + mutacionColor)); 
+    } else {
+      this.colorGen = Math.random() * 2 - 1; 
+    }
+    this.numInput = 21;
+    this.maxHidden = 8;
+    this.minHidden = 1;
+    this.numHidde = hidde ? hidde : Math.floor(Math.random() * (this.maxHidden - this.minHidden + 1)) + this.minHidden;
+    this.numOutput = 3;
     
     this.brain = brain?brain: this.crearPesos()
     
     this.vx = 0
     this.vy = 0
-    
+    this.radioAdulto = radio?radio:12;          // Tamaño final fijo de adulto
+
     this.angulo = Math.random() * Math.PI * 2
+    this.almacen = this.radioAdulto * (230 / 12);
     
     this.energia = 100;
     this.tipo = tipo
@@ -128,7 +137,11 @@ class agente{
     this.gen = gen?gen:1;
     this.hijos = 0;
     this.code = code?code:crypto.randomUUID()
-    this.radio = 12;
+    
+    this.estado = "bebe";        
+    this.progresoCrecimiento = 0.0;
+    this.radio = this.radioAdulto * 0.4; 
+
     if(is) this.gen++;
     if(this.gen>14) {this.code = crypto.randomUUID();this.gen = 1;}
     
@@ -177,7 +190,7 @@ class agente{
     if (dist <= this.radio + radioObjetivo) {
       
       if (otra instanceof recurso) {
-        const eficiencia = esOmnivoro ? 0.5 : 1.0;
+        const eficiencia = esOmnivoro ? 0.55: 1.0;
 
         const comePlanta  = (otra.tipo === 2) && (esHerbivoro || esOmnivoro);
         const comeCadaver = (otra.tipo === 7) && (esCarnivoro || esOmnivoro);
@@ -185,13 +198,13 @@ class agente{
 
         if (comePlanta || comeCadaver || comeHuevo) {
           if(otra.tipo!=5){
-          this.energia = Math.min(250, this.energia + otra.energia * eficiencia);
+          this.energia = Math.min(this.almacen, this.energia + otra.energia * eficiencia);
           otra.viva = false;
           }
           else{
             if(otra.codePadre===this.code) return;
             else{
-              this.energia = Math.min(250, this.energia + otra.energia * eficiencia);
+              this.energia = Math.min(this.almacen, this.energia + otra.energia * eficiencia);
               otra.viva = false;
             }
           }
@@ -213,13 +226,13 @@ class agente{
         if (diffAngulo < maxAnguloAtaque) {
           let danioPorFrame = 0;
 
-          if (esHerbivoro) danioPorFrame = 8 / 60;  // 8/s
-          if (esOmnivoro)  danioPorFrame = 14 / 60;  // 14/s
-          if (esCarnivoro) danioPorFrame = 30 / 60; // 30/s
+          if (esHerbivoro) danioPorFrame = 26 / 60;  // 8/s
+          if (esOmnivoro)  danioPorFrame = 45 / 60;  // 14/s
+          if (esCarnivoro) danioPorFrame = 100/60 // 100/s
 
           otra.energia -= danioPorFrame;
 
-          this.energia = Math.min(250, this.energia + danioPorFrame * 0.2);
+          this.energia = Math.min(this.almacen, this.energia + (danioPorFrame * 0.2));
         }
       }
 
@@ -241,10 +254,10 @@ class agente{
     
     return {w1:w1,w2:w2,b1:b1,b2:b2}
   }
-  raycasting() {
+  raycasting(ctx) { 
   const numRay = 10;
   const vision = 145 * (Math.PI / 180);
-  const rango = 210;
+  const rango = 190;
   let entradas = [];
 
   const entidadesCercanas = grid.getNeighbors(this.x, this.y, rango);
@@ -275,9 +288,7 @@ class agente{
           else if (otra.tipo === 7) elementoEnc = 0.6;  // Cadáver
           else if (otra.tipo === 5) elementoEnc = 0.4;  // Huevo
         } else if (otra instanceof agente) {
-          if (otra.tipo >= 3 && otra.tipo < 4) elementoEnc = -0.15; // Herbívoro
-          else if (otra.tipo >= 4 && otra.tipo < 5) elementoEnc = -0.5;  // Carnívoro
-          else if (otra.tipo >= 5 && otra.tipo <= 6) elementoEnc = -0.3; // Omnívoro
+          elementoEnc = otra.colorGen;
         }
       }
     }
@@ -291,14 +302,39 @@ class agente{
 
     if (distPared < menorDistancia) {
       menorDistancia = distPared;
-      elementoEnc = -1.0; // Indicador de pared
+      elementoEnc = -1.0; // Pared
+    }
+
+    if (typeof agenteSeleccionado !== "undefined" && this === agenteSeleccionado && ctx) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(this.x + dirX * menorDistancia, this.y + dirY * menorDistancia);
+      
+      if (menorDistancia < rango) {
+        if (elementoEnc === -1.0) {
+          ctx.strokeStyle = "rgba(231, 76, 60, 0.6)"; // Rojo para pared
+          ctx.lineWidth = 1.8;
+        } else {
+          ctx.strokeStyle = "rgba(241, 196, 15, 0.5)"; // Amarillo/Naranja para entidades
+          ctx.lineWidth = 1.5;
+        }
+      } else {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)"; // Blanco translúcido
+        ctx.lineWidth = 1;
+      }
+      
+      ctx.stroke();
+      ctx.restore();
     }
 
     entradas.push(1 - Math.min(menorDistancia, rango) / rango, elementoEnc);
   }
 
-  return entradas;
+  return entradas;  
 }
+
+
 
 
   redNeuronal(entradas){
@@ -328,13 +364,17 @@ class agente{
     this.lastOutput = output;
     return {
       vy:output[0],
-      giro:output[1]
+      giro:output[1],
+      poner:output[2]
     }
   }
   actualizar(ctx){
     this.interacciones();
     //declarar entradas/salidas
-    let entradas = this.raycasting();
+    let entradas = this.raycasting(ctx);
+    let energiaNormalizada = (this.energia / this.almacen) * 2 - 1;
+    entradas.push(energiaNormalizada);
+
     let salidas = this.redNeuronal(entradas)
     
     //movimiento
@@ -369,11 +409,11 @@ class agente{
     }
 
     // gasto energetico
-    const costoBasal = 0.005;
+    const costoBasal = 0.005*(this.radio*0.1);
     const costoCerebro = this.numHidde * 0.001; 
     const costoVelocidad = (this.vx * this.vx + this.vy * this.vy) * 0.003; 
     let onm = 0
-    if(this.tipo>5&&this.tipo<=6) onm = 0.15;
+    if(this.tipo>5&&this.tipo<=6) onm = 0.07;
     
     this.energia -= (costoBasal + costoCerebro + costoVelocidad+onm);
     
@@ -382,67 +422,111 @@ class agente{
       this.viva = false;
       listaEntidades.push(new recurso( this.x,this.y,7))
     }
-    
+    const costoHuevo = this.almacen*0.47
+    const energiaMR = costoHuevo+30
     //reproduccion
-    if(this.energia>=200) {
-      let huevo = new recurso(this.x-13,this.y-10,5,this.brain,this.tipo,this.code,this.gen,this.numHidde)
+    if(salidas.poner>0.5&&this.energia>=energiaMR&& this.estado === "adulto") {
+      let huevo = new recurso(this.x-13,this.y-10,5,this.brain,this.tipo,this.code,this.gen,this.numHidde,this.radio,this.colorGen)
       listaEntidades.push(huevo)
-      this.energia-=100;
+      this.energia-=costoHuevo;
       this.hijos++;
+    }
+    //crescimiento
+    if (this.estado === "bebe") {
+      this.progresoCrecimiento += 0.0005;
+      let factorEscala = 0.4 + (this.progresoCrecimiento * 0.6);
+      this.radio = this.radioAdulto * factorEscala;
+      
+      if (this.progresoCrecimiento >= 1.0) {
+        this.estado = "adulto";
+        this.radio = this.radioAdulto;
+      }
     }
     
     this.dibujar(ctx)
   }
-  dibujar(ctx){
-     
-    let color = "#ffffff"; 
-    
-    if (this.tipo >= 3&&this.tipo<4) color = "#2ecc71";      
-    else if (this.tipo >=4&&this.tipo<5) color = "#e74c3c"; 
-    else if (this.tipo >=5&&this.tipo<6) color = "#f39c12"; 
-  
+  dibujar(ctx) {
+    let hue = ((this.colorGen + 1) / 2) * 360;
+    let color = `hsl(${hue}, 85%, 50%)`;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angulo);
+
+    let factorEscala = this.estado === "bebe" ? (0.4 + this.progresoCrecimiento * 0.6) : 1.0;
+    ctx.scale(factorEscala, factorEscala); 
+
     ctx.fillStyle = color;
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
     ctx.lineWidth = 2;
-  
+
     ctx.beginPath();
-    ctx.arc(this.x, this.y, this.radio, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  
-    let puntaX = this.x + Math.cos(this.angulo) * (this.radio * 1.5);
-    let puntaY = this.y + Math.sin(this.angulo) * (this.radio * 1.5);
-  
-    let aletaIzquierdaX = this.x + Math.cos(this.angulo + 2.3) * (this.radio * 0.8);
-    let aletaIzquierdaY = this.y + Math.sin(this.angulo + 2.3) * (this.radio * 0.8);
-  
-    let aletaDerechaX = this.x + Math.cos(this.angulo - 2.3) * (this.radio * 0.8);
-    let aletaDerechaY = this.y + Math.sin(this.angulo - 2.3) * (this.radio * 0.8);
-  
-    ctx.beginPath();
-    ctx.moveTo(puntaX, puntaY);
-    ctx.lineTo(aletaIzquierdaX, aletaIzquierdaY);
-    ctx.lineTo(aletaDerechaX, aletaDerechaY);
-    ctx.closePath();
+    ctx.moveTo(this.radioAdulto * 1.6, 0); // Punta delantera
     
-    ctx.fillStyle = "rgba(0, 0, 0, 0.15)"; // Sombra sutil para la cabeza
+    ctx.lineTo(this.radioAdulto * 0.4, this.radioAdulto * 0.9);   // Alerón delantero
+    ctx.lineTo(this.radioAdulto * 0.2, this.radioAdulto * 1.1);   // Espina exterior
+    ctx.lineTo(-this.radioAdulto * 0.1, this.radioAdulto * 0.8);  // Hendidura lateral
+    ctx.lineTo(-this.radioAdulto * 1.3, this.radioAdulto * 0.2);  // Cola trasera superior
+    
+    ctx.lineTo(-this.radioAdulto * 0.9, 0);                       // Centro de la cola (muesca)
+    
+    ctx.lineTo(-this.radioAdulto * 1.3, -this.radioAdulto * 0.2); // Cola trasera inferior
+    ctx.lineTo(-this.radioAdulto * 0.1, -this.radioAdulto * 0.8); // Hendidura lateral
+    ctx.lineTo(this.radioAdulto * 0.2, -this.radioAdulto * 1.1);  // Espina exterior
+    ctx.lineTo(this.radioAdulto * 0.4, -this.radioAdulto * 0.9);  // Alerón delantero
+    
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.25)"; 
+    ctx.beginPath();
+    ctx.moveTo(this.radioAdulto * 0.3, 0);                  // Punta delantera del núcleo
+    ctx.lineTo(-this.radioAdulto * 0.1, this.radioAdulto * 0.4);  // Lateral izquierdo
+    ctx.lineTo(-this.radioAdulto * 0.5, 0);                  // Punta trasera
+    ctx.lineTo(-this.radioAdulto * 0.1, -this.radioAdulto * 0.4); // Lateral derecho
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    let ojoX = this.radioAdulto * 0.5;
+    let ojoY = this.radioAdulto * 0.45;
+    let tamOjo = this.radioAdulto * 0.3;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(ojoX - tamOjo/2, ojoY - tamOjo/2, tamOjo, tamOjo);
+    ctx.strokeRect(ojoX - tamOjo/2, ojoY - tamOjo/2, tamOjo, tamOjo);
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(ojoX, ojoY - tamOjo/4, tamOjo/2, tamOjo/2);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(ojoX - tamOjo/2, -ojoY - tamOjo/2, tamOjo, tamOjo);
+    ctx.strokeRect(ojoX - tamOjo/2, -ojoY - tamOjo/2, tamOjo, tamOjo);
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(ojoX, -ojoY - tamOjo/4, tamOjo/2, tamOjo/2);
+
     if (this === agenteSeleccionado) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radio + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.restore();
+        ctx.restore(); 
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        let tamañoCaja = this.radio * 3.5; 
+        ctx.strokeStyle = "#00ffff";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-tamañoCaja / 2, -tamañoCaja / 2, tamañoCaja, tamañoCaja);
     }
-  }  
+
+    ctx.restore();
+}
+
+
+
+
+
     
 }
 
 class recurso{
-  constructor(x,y,tipo=2,adnPadre=null,tipoPadre = null,codePadre=null,genpadre=null,hiddeP=null){
+  constructor(x,y,tipo=2,adnPadre=null,tipoPadre = null,codePadre=null,genpadre=null,hiddeP=null,radioP=null,color=null){
     this.tipo = tipo;
     this.x = x
     this.radio = 8;
@@ -460,6 +544,8 @@ class recurso{
       this.adnPadre = adnPadre
       this.tipoPadre = tipoPadre
       this.hidde = hiddeP
+      this.radioP = radioP
+      this.c = color
     }
   }
   mutar(pesosPadre = this.adnPadre, tasaMutacion = 0.10, fuerzaMutacion = 0.05, numHidde = this.hidde) {
@@ -477,12 +563,12 @@ class recurso{
     let nuevosB2 = pesosPadre.b2.map(sesgo => alterarValor(sesgo));
   
     let nuevoNumHidde = numHidde;
-    const probCambioNeurona = 0.03;
+    const probCambioNeurona = 0.10;
     const MAX_HIDDEN = 12;
-    const MIN_HIDDEN = 2;
+    const MIN_HIDDEN = 1;
   
     if (Math.random() < probCambioNeurona) {
-      const aumentar = Math.random() < 0.5;
+      const aumentar = Math.random() < 0.7;
   
       if (aumentar && nuevoNumHidde < MAX_HIDDEN) {
         nuevosW1.forEach(filaEntrada => {
@@ -520,24 +606,44 @@ class recurso{
     };
   }
 
-  mTipe(valor=this.tipoPadre, fuerzaMutacion = 0.08){
+  mTipe(valor, fuerzaMutacion = 0.10){
     const cambio = (Math.random() * 2 - 1) * fuerzaMutacion;
     
     let nuevoValor = valor + cambio;
+    if(valor === this.tipoPadre){
     if(nuevoValor<3) nuevoValor = 3;
     if(nuevoValor>6) nuevoValor = 6;
+    }
     return nuevoValor;
   }
   
   actualizar(ctx){
     if(!this.viva) return;
+    if (this.tipo === 2 && Math.random() < 0.0020) { // ~0.15% de probabilidad por frame
+      const MAX_PLANTAS = 170;
+      const plantasActuales = listaEntidades.filter(e => e.viva && e instanceof recurso && e.tipo === 2).length;
+  
+      if (plantasActuales < MAX_PLANTAS) {
+        const angulo = Math.random() * Math.PI * 2;
+        const distancia = 30 + Math.random() * 80;
+  
+        let nuevaX = this.x + Math.cos(angulo) * distancia;
+        let nuevaY = this.y + Math.sin(angulo) * distancia;
+  
+        nuevaX = Math.max(20, Math.min(MAP_WIDTH - 20, nuevaX));
+        nuevaY = Math.max(20, Math.min(MAP_HEIGHT - 20, nuevaY));
+  
+        listaEntidades.push(new recurso(nuevaX, nuevaY, 2));
+      }
+    }
     if(this.tipo===5) {
       this.eclosion--;
       if(this.eclosion<=0){
         let brainN = this.mutar()
         let tipoN = this.mTipe()
+        let radio = this.mTipe(this.radioP)
         this.viva = false
-        let hijo = new agente(this.x,this.y,tipoN,brainN,this.codePadre,true,this.genpadre,brainN.numHidde)
+        let hijo = new agente(this.x,this.y,tipoN,brainN,this.codePadre,true,this.genpadre,brainN.numHidde,radio,this.c)
         listaEntidades.push(hijo)
       }
     }
@@ -692,14 +798,15 @@ for (let i = 0; i < 50; i++) {
 }
 
 function generarPlantas() {
-  const MAX_PLANTAS = 50;
+  const MIN_PLANTAS_SEGURIDAD = 12;
   const plantasActuales = listaEntidades.filter(e => e.viva && e instanceof recurso && e.tipo === 2).length;
 
-  if (plantasActuales < MAX_PLANTAS && Math.random() < 0.15) {
+  if (plantasActuales < MIN_PLANTAS_SEGURIDAD && Math.random() < 0.08) {
     const pos = obt();
     listaEntidades.push(new recurso(pos.x, pos.y, 2));
   }
 }
+
 function actualizarHUD() {
   let herbívoros = 0;
   let carnívoros = 0;
@@ -799,7 +906,7 @@ function actualizarInspector() {
 
   infoContainer.innerHTML = `
     <strong>Dieta:</strong> ${dieta}<br>
-    <strong>Energía:</strong> ${agenteSeleccionado.energia.toFixed(1)} / 250<br>
+      <strong>Energía:</strong> ${agenteSeleccionado.energia.toFixed(1)} / ${agenteSeleccionado.almacen.toFixed(1)}<br>
     <strong>Generación:</strong> ${agenteSeleccionado.gen}<br>
     <strong>Capa Oculta:</strong> ${agenteSeleccionado.numHidde} neuronas<br>
     <strong>ID Cepa:</strong> ${agenteSeleccionado.code.substring(0, 8)}...
@@ -878,6 +985,13 @@ function dibujarRedNeuronal(agente, bCanvas) {
   dibujarNodos(xInput, yInputs, entradas, 3.5);
   dibujarNodos(xHidden, yHidden, ocultas, 6);
   dibujarNodos(xOutput, yOutputs, salidas, 7.5);
+}
+if (agenteSeleccionado) {
+  window.scrollTo({
+    left: agenteSeleccionado.x - (window.innerWidth / 2),
+    top: agenteSeleccionado.y - (window.innerHeight / 2),
+    behavior: 'smooth'
+  });
 }
 
 
