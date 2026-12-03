@@ -640,7 +640,7 @@ class recurso{
       this.eclosion--;
       if(this.eclosion<=0){
         let brainN = this.mutar()
-        let tipoN = this.mTipe()
+        let tipoN = this.mTipe(this.tipoPadre)
         let radio = this.mTipe(this.radioP)
         this.viva = false
         let hijo = new agente(this.x,this.y,tipoN,brainN,this.codePadre,true,this.genpadre,brainN.numHidde,radio,this.c)
